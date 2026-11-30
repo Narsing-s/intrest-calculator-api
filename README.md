@@ -1,46 +1,38 @@
-# 📘 Interest Calculator UI — Simple & Compound Interest
-Interest Calculator UI is a fast, Android‑style, mobile‑friendly web app for calculating Simple Interest and Compound Interest, featuring JSON result panels, voice input & speech output, language selection (English, Hindi, Telugu), dark/light theme, and PWA install support (Add to Home Screen).
-The app communicates with a MuleSoft backend through a Node.js proxy to avoid CORS issues and ensure safe, seamless integration.
+# Interest Calculator Pro
 
-# 📝 Short Description
-A modern, Android‑style interest calculator web app with JSON previews, multilingual UI, voice input/output, theme switching, and PWA install support—powered by a Node.js proxy to MuleSoft APIs.
+A mobile-first financial planning application backed by MuleSoft APIs for Simple and Compound Interest, with additional local-first planning tools.
 
-# ✨ Features
-🔢 Interest Calculation
+## Existing features retained
+- MuleSoft-backed Simple Interest and Compound Interest API calls
+- JSON response inspection
+- English, Hindi and Telugu UI labels
+- Dark/light theme, voice input/output and PWA installation
+- Node.js proxy to avoid browser CORS issues
 
-Simple Interest calculator
-Compound Interest calculator
-Automatically computes missing fields (Total Amount fallback)
-Supports all numeric formats
+## Financial planning suite
+- Loan EMI estimator with yearly repayment schedule
+- Monthly investment/SIP-style projection
+- FD and RD-style projections with selectable compounding frequency
+- Side-by-side compound-growth comparison
+- Growth chart, calculation history, CSV export and print-to-PDF
+- History remains in this browser's local storage; no account or cloud sync is used
 
-# 🔧 JSON Result Panels
+## Run locally
+\`\`\`bash
+npm install
+npm start
+\`\`\`
+Open http://localhost:3000.
 
-Expandable/collapsible
-Pretty‑printed format
-Debug‑friendly for developers
+## Test
+\`\`\`bash
+npm test
+\`\`\`
 
-# 🎤 Voice Features
+## MuleSoft configuration
+Set \`SIMPLE_API\` and \`COMPOUND_API\` environment variables to override the default MuleSoft endpoints. The original endpoints and request shapes remain unchanged.
 
-Voice Input (Speech‑to‑Text) per field
-Voice Output (Text‑to‑Speech) for results
-Supports EN /TL (Chrome recommended)
+## Notes
+Advanced planning tools are illustrative estimates calculated in the browser. SIP projections assume monthly contributions at a constant monthly rate; RD uses a simplified monthly recurring-deposit model; FD uses periodic compounding. Actual financial products may use different conventions, taxes, fees, penalties and eligibility rules. This app is not financial advice.
 
-# 🌐 Multilingual UI
-
-# English
-Full UI text changes instantly
-
-# 🎨 Android‑Style UI
-
-Smooth dark/light theme
-Clean grid layout (12‑column, fully responsive)
-Non‑overlapping form fields
-Mobile‑first design
-
-
-# ⚙️ Settings Panel
-
-Language
-Voice output toggle
-Voice input toggle
-Theme selection
+Calculation history is stored only in the current browser/device. CSV exports contain the current projection or saved history. Print / Save PDF uses the browser's native print dialog.
