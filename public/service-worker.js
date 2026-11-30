@@ -6,9 +6,7 @@ const APP_SHELL = [
   "/manifest.webmanifest",
   "/advanced.css",
   "/advanced.js",
-  "/icons/icon-192.png",
-  "/icons/icon-512.png"
-  // If you later move CSS/JS to separate files, list them here too (e.g., /style.css, /app.js)
+  // Icon paths are intentionally omitted until real icon assets are added.
 ];
 
 // On install: pre-cache the app shell
