@@ -1,9 +1,10 @@
 /* Simple App-Shell service worker */
-const CACHE_NAME = "interest-calculator-v2";
+const CACHE_NAME = "interest-calculator-v3";
 const APP_SHELL = [
   "/",                       // root
   "/index.html",
   "/manifest.webmanifest",
+  "/icons/interest-calculator.svg",
   "/advanced.css",
   "/advanced.js",
   // Icon paths are intentionally omitted until real icon assets are added.
