@@ -4,7 +4,7 @@ const express = require("express");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const SPRING_BOOT_API_URL = (process.env.SPRING_BOOT_API_URL || "").replace(/\\/$/, "");
+const SPRING_BOOT_API_URL = (process.env.SPRING_BOOT_API_URL || "").replace(/\/$/, "");
 const DEFAULT_API_BASE = SPRING_BOOT_API_URL || "https://intrest-calculator-api-jik9pb.5sc6y6-4.usa-e2.cloudhub.io";
 const SIMPLE_API = process.env.SIMPLE_API || `${DEFAULT_API_BASE}/api/simple-interest`;
 const COMPOUND_API = process.env.COMPOUND_API || `${DEFAULT_API_BASE}/api/compound-interest`;
