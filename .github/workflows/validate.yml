@@ -16,6 +16,10 @@ jobs:
           npm --version
       - run: npm install --ignore-scripts
       - run: node --check server.js
+      - run: node --check api/simple-interest.js
+      - run: node --check api/compound-interest.js
+      - run: node --check api/health.js
+      - run: node --check lib/calculator.js
       - run: node --check public/advanced.js
       - run: node --check public/service-worker.js
       - run: npm test
