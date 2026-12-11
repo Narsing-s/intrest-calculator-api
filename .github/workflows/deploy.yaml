@@ -1,0 +1,363 @@
+name: Deploy MuleSoft App to Anypoint
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_deploy:
+        description: "Confirm deployment to the selected Anypoint environment"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+        default: "no"
+      environment_name:
+        description: "Choose the Anypoint environment to deploy into"
+        required: true
+        type: choice
+        options:
+          - "Design"
+          - "Sandbox"
+        default: "Design"
+      confirm_production:
+        description: "For Production only, enter exactly DEPLOY_TO_PRODUCTION; otherwise leave blank"
+        required: false
+        type: string
+      region_count:
+        description: "Number of regions to deploy into (one replica in each region)"
+        required: true
+        type: choice
+        options:
+          - "1"
+          - "2"
+          - "3"
+        default: "1"
+      region_1:
+        description: "Select region 1 (required)"
+        required: true
+        type: choice
+        options:
+          - "Cloudhub-US-East-1"
+          - "Cloudhub-US-East-2"
+          - "Cloudhub-US-West-1"
+          - "Cloudhub-US-West-2"
+          - "Cloudhub-CA-Central-1"
+          - "Cloudhub-SA-East-1"
+          - "Cloudhub-AP-Southeast-1"
+          - "Cloudhub-AP-Southeast-2"
+          - "Cloudhub-AP-Northeast-1"
+          - "Cloudhub-EU-West-1"
+          - "Cloudhub-EU-Central-1"
+          - "Cloudhub-EU-West-2"
+        default: "Cloudhub-US-East-2"
+      region_2:
+        description: "Select region 2, or NONE when deploying to one region"
+        required: true
+        type: choice
+        options:
+          - "NONE"
+          - "Cloudhub-US-East-1"
+          - "Cloudhub-US-East-2"
+          - "Cloudhub-US-West-1"
+          - "Cloudhub-US-West-2"
+          - "Cloudhub-CA-Central-1"
+          - "Cloudhub-SA-East-1"
+          - "Cloudhub-AP-Southeast-1"
+          - "Cloudhub-AP-Southeast-2"
+          - "Cloudhub-AP-Northeast-1"
+          - "Cloudhub-EU-West-1"
+          - "Cloudhub-EU-Central-1"
+          - "Cloudhub-EU-West-2"
+        default: "NONE"
+      region_3:
+        description: "Select region 3, or NONE when deploying to one or two regions"
+        required: true
+        type: choice
+        options:
+          - "NONE"
+          - "Cloudhub-US-East-1"
+          - "Cloudhub-US-East-2"
+          - "Cloudhub-US-West-1"
+          - "Cloudhub-US-West-2"
+          - "Cloudhub-CA-Central-1"
+          - "Cloudhub-SA-East-1"
+          - "Cloudhub-AP-Southeast-1"
+          - "Cloudhub-AP-Southeast-2"
+          - "Cloudhub-AP-Northeast-1"
+          - "Cloudhub-EU-West-1"
+          - "Cloudhub-EU-Central-1"
+          - "Cloudhub-EU-West-2"
+        default: "NONE"
+      vcores:
+        description: "vCores per replica (subject to your organization's capacity)"
+        required: true
+        type: choice
+        options:
+          - "0.1"
+          - "0.2"
+          - "0.5"
+        default: "0.1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: anypoint-deployment-${{ inputs.environment_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: ${{ inputs.confirm_deploy == 'yes' }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment_name }}
+    timeout-minutes: 45
+    env:
+      ANYPOINT_CLIENT_ID: ${{ secrets.ANYPOINT_CLIENT_ID }}
+      ANYPOINT_CLIENT_SECRET: ${{ secrets.ANYPOINT_CLIENT_SECRET }}
+      ANYPOINT_ORG_ID: ${{ secrets.ANYPOINT_ORG_ID }}
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT || 'NOT_CONFIGURED' }}
+      SNOWFLAKE_WAREHOUSE: ${{ secrets.SNOWFLAKE_WAREHOUSE || 'NOT_CONFIGURED' }}
+      SNOWFLAKE_DATABASE: ${{ secrets.SNOWFLAKE_DATABASE || 'NOT_CONFIGURED' }}
+      SNOWFLAKE_SCHEMA: ${{ secrets.SNOWFLAKE_SCHEMA || 'NOT_CONFIGURED' }}
+      SNOWFLAKE_USERNAME: ${{ secrets.SNOWFLAKE_USERNAME || 'NOT_CONFIGURED' }}
+      SNOWFLAKE_ROLE: ${{ secrets.SNOWFLAKE_ROLE || 'NOT_CONFIGURED' }}
+      SNOWFLAKE_PASSWORD: ${{ secrets.SNOWFLAKE_PASSWORD || 'NOT_CONFIGURED' }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD || 'NOT_CONFIGURED' }}
+      AWS_ACCESS_KEY: ${{ secrets.AWS_ACCESS_KEY || 'NOT_CONFIGURED' }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY || 'NOT_CONFIGURED' }}
+      ULTRAMSG_TOKEN: ${{ secrets.ULTRAMSG_TOKEN || 'NOT_CONFIGURED' }}
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Validate deployment inputs and secrets
+        shell: bash
+        env:
+          DEPLOY_ENVIRONMENT_NAME: ${{ inputs.environment_name }}
+          PRODUCTION_CONFIRMATION: ${{ inputs.confirm_production }}
+          REPLICA_VCORES: ${{ inputs.vcores }}
+          REGION_COUNT: ${{ inputs.region_count }}
+          REGION_1: ${{ inputs.region_1 }}
+          REGION_2: ${{ inputs.region_2 }}
+          REGION_3: ${{ inputs.region_3 }}
+        run: |
+          set -euo pipefail
+          for name in ANYPOINT_CLIENT_ID ANYPOINT_CLIENT_SECRET ANYPOINT_ORG_ID; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Required Anypoint deployment secret $name is missing."
+              exit 1
+            fi
+          done
+
+          # Integration credentials are optional for deployment because the scheduler
+          # is disabled by default. Missing values are passed as NOT_CONFIGURED and
+          # must be supplied before enabling database or notification processing.
+          for name in SNOWFLAKE_ACCOUNT SNOWFLAKE_WAREHOUSE SNOWFLAKE_DATABASE SNOWFLAKE_SCHEMA SNOWFLAKE_USERNAME SNOWFLAKE_ROLE SNOWFLAKE_PASSWORD SMTP_PASSWORD; do
+            if [[ "${!name:-}" == "NOT_CONFIGURED" || -z "${!name:-}" ]]; then
+              echo "::warning::Integration secret $name is not configured. Deployment may proceed, but the related integration is not ready for use."
+            fi
+          done
+          if [[ -z "$DEPLOY_ENVIRONMENT_NAME" ]]; then
+            echo "::error::Anypoint environment name is required."
+            exit 1
+          fi
+          case "$REPLICA_VCORES" in
+            0.1|0.2|0.5) ;;
+            *) echo "::error::Unsupported vCore selection."; exit 1 ;;
+          esac
+          case "$REGION_COUNT" in
+            1|2|3) ;;
+            *) echo "::error::Region count must be 1, 2, or 3."; exit 1 ;;
+          esac
+          selected_targets=()
+          for target in "$REGION_1" "$REGION_2" "$REGION_3"; do
+            [[ "$target" == "NONE" ]] || selected_targets+=("$target")
+          done
+          if [[ "${#selected_targets[@]}" -ne "$REGION_COUNT" ]]; then
+            echo "::error::Select exactly $REGION_COUNT region(s). Set unused region selectors to NONE."; exit 1
+          fi
+          declare -A seen_targets=()
+          allowed_targets="Cloudhub-US-East-1 Cloudhub-US-East-2 Cloudhub-US-West-1 Cloudhub-US-West-2 Cloudhub-CA-Central-1 Cloudhub-SA-East-1 Cloudhub-AP-Southeast-1 Cloudhub-AP-Southeast-2 Cloudhub-AP-Northeast-1 Cloudhub-EU-West-1 Cloudhub-EU-Central-1 Cloudhub-EU-West-2"
+          for raw_target in "${selected_targets[@]}"; do
+            target="$(echo "$raw_target" | xargs)"
+            if [[ " $allowed_targets " != *" $target "* ]]; then
+              echo "::error::Unsupported target '$target' for the US Cloud control plane. Check the target name and your organization's region entitlement."; exit 1
+            fi
+            if [[ -n "${seen_targets[$target]:-}" ]]; then
+              echo "::error::Duplicate region '$target'. Choose distinct regions."; exit 1
+            fi
+            seen_targets[$target]=1
+          done
+          echo "Anypoint deployment credentials and inputs are present. Optional integration secrets are checked without printing values."
+
+      - name: Authenticate and resolve selected environment
+        id: environment
+        shell: bash
+        env:
+          DEPLOY_ENVIRONMENT_NAME: ${{ inputs.environment_name }}
+          PRODUCTION_CONFIRMATION: ${{ inputs.confirm_production }}
+        run: |
+          set -euo pipefail
+
+          # Keep credential values out of logs. Capture HTTP status and a sanitized API error.
+          token_response_file="$(mktemp)"
+          token_status="$(curl --silent --show-error --output "$token_response_file" --write-out '%{http_code}' \
+            --request POST "https://anypoint.mulesoft.com/accounts/api/v2/oauth2/token" \
+            --header "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "grant_type=client_credentials" \
+            --data-urlencode "client_id=$ANYPOINT_CLIENT_ID" \
+            --data-urlencode "client_secret=$ANYPOINT_CLIENT_SECRET" || true)"
+          if [[ "$token_status" != "200" ]]; then
+            api_error="$(jq -r '.error_description // .message // .error // "No error details returned"' "$token_response_file" 2>/dev/null || true)"
+            echo "::error::Anypoint token request failed (HTTP ${token_status:-unknown}). Check that ANYPOINT_CLIENT_ID and ANYPOINT_CLIENT_SECRET are the current Connected App credentials, that the app is enabled, and that it uses the client_credentials grant. API detail: ${api_error:0:300}"
+            rm -f "$token_response_file"
+            exit 1
+          fi
+          access_token="$(jq -r '.access_token // empty' "$token_response_file")"
+          rm -f "$token_response_file"
+          if [[ -z "$access_token" ]]; then
+            echo "::error::Anypoint token endpoint returned HTTP 200 but no access_token."
+            exit 1
+          fi
+
+          # List environments for the configured organization and resolve the ID against
+          # the authoritative list. This also makes a wrong Org ID / Environment ID visible.
+          env_response_file="$(mktemp)"
+          env_status="$(curl --silent --show-error --output "$env_response_file" --write-out '%{http_code}' \
+            --header "Authorization: Bearer $access_token" \
+            "https://anypoint.mulesoft.com/accounts/api/organizations/$ANYPOINT_ORG_ID/environments" || true)"
+          if [[ "$env_status" != "200" ]]; then
+            api_error="$(jq -r '.message // .error_description // .error // "No error details returned"' "$env_response_file" 2>/dev/null || true)"
+            echo "::error::Could not list environments for ANYPOINT_ORG_ID (HTTP ${env_status:-unknown}). Verify the master-organization/business-group ID and Connected App environment-read permission. API detail: ${api_error:0:300}"
+            rm -f "$env_response_file"
+            exit 1
+          fi
+
+          env_name="$(jq -r --arg name "$DEPLOY_ENVIRONMENT_NAME" '(.data // .) | map(select((.name // "" | ascii_downcase) == ($name | ascii_downcase))) | .[0].name // empty' "$env_response_file")"
+          resolved_environment_id="$(jq -r --arg name "$DEPLOY_ENVIRONMENT_NAME" '(.data // .) | map(select((.name // "" | ascii_downcase) == ($name | ascii_downcase))) | .[0].id // empty' "$env_response_file")"
+          is_production="$(jq -r --arg name "$DEPLOY_ENVIRONMENT_NAME" '(.data // .) | map(select((.name // "" | ascii_downcase) == ($name | ascii_downcase))) | .[0].isProduction // empty' "$env_response_file")"
+          if [[ -z "$env_name" || -z "$resolved_environment_id" ]]; then
+            echo "::error::Environment '$DEPLOY_ENVIRONMENT_NAME' was not found under the configured ANYPOINT_ORG_ID. Available environments returned for this organization:"
+            jq -r '(.data // .)[]? | " - name=\(.name // "unknown"), id=\(.id // "unknown"), production=\(.isProduction // "unknown")"' "$env_response_file" || true
+            echo "::error::Choose an environment that exists in this organization and is accessible to the Connected App. Verify the organization ID and Connected App read permissions if the expected environment is missing."
+            rm -f "$env_response_file"
+            exit 1
+          fi
+          rm -f "$env_response_file"
+          # The environments-list response may omit isProduction for non-production
+          # environments. The exact Design and Sandbox names are safe non-production
+          # fallbacks; unknown environments remain blocked unless the API labels them.
+          if [[ -z "$is_production" || "$is_production" == "null" ]]; then
+            case "$env_name" in
+              Design|Sandbox) is_production="false" ;;
+              *) echo "::error::Anypoint did not return a production flag for '$env_name'. Deployment is blocked for safety."; exit 1 ;;
+            esac
+          fi
+          if [[ "$is_production" == "true" && "$PRODUCTION_CONFIRMATION" != "DEPLOY_TO_PRODUCTION" ]]; then
+            echo "::error::Production deployment blocked. For an intentional production release, rerun and enter DEPLOY_TO_PRODUCTION in the production confirmation field."
+            exit 1
+          fi
+          if [[ "$is_production" != "true" && -n "$PRODUCTION_CONFIRMATION" ]]; then
+            echo "::error::Leave production confirmation blank for non-production environments."
+            exit 1
+          fi
+          echo "name=$env_name" >> "$GITHUB_OUTPUT"
+          echo "is_production=$is_production" >> "$GITHUB_OUTPUT"
+          echo "Verified selected Anypoint environment: $env_name (production=$is_production)"
+
+      - name: Configure Exchange Maven credentials
+        shell: bash
+        env:
+          EXCHANGE_CLIENT_ID: ${{ secrets.ANYPOINT_CLIENT_ID }}
+          EXCHANGE_CLIENT_SECRET: ${{ secrets.ANYPOINT_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os
+          from xml.sax.saxutils import escape
+          client_id = escape(os.environ["EXCHANGE_CLIENT_ID"])
+          client_secret = escape(os.environ["EXCHANGE_CLIENT_SECRET"])
+          settings = """<?xml version="1.0" encoding="UTF-8"?>
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
+            <servers>
+              <server>
+                <id>anypoint-exchange-v3</id>
+                <username>~~~Client~~~</username>
+                <password>""" + client_id + "~?~" + client_secret + """</password>
+              </server>
+            </servers>
+          </settings>
+          """
+          os.makedirs(os.path.expanduser("~/.m2"), exist_ok=True)
+          with open(os.path.expanduser("~/.m2/settings.xml"), "w", encoding="utf-8") as f:
+              f.write(settings)
+          PY
+          chmod 600 ~/.m2/settings.xml
+          echo "Exchange Maven credentials configured without printing secrets."
+
+      - name: Publish application to Anypoint Exchange
+        run: |
+          set -euo pipefail
+          mvn --batch-mode --no-transfer-progress clean deploy
+
+      - name: Deploy published Exchange asset to selected CloudHub 2.0 regions
+        env:
+          REGION_1: ${{ inputs.region_1 }}
+          REGION_2: ${{ inputs.region_2 }}
+          REGION_3: ${{ inputs.region_3 }}
+          REGION_COUNT: ${{ inputs.region_count }}
+          REPLICA_VCORES: ${{ inputs.vcores }}
+          ANYPOINT_ENVIRONMENT_NAME: ${{ steps.environment.outputs.name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          selected_targets=()
+          for target in "$REGION_1" "$REGION_2" "$REGION_3"; do
+            [[ "$target" == "NONE" ]] || selected_targets+=("$target")
+          done
+          if [[ "${#selected_targets[@]}" -ne "$REGION_COUNT" ]]; then
+            echo "::error::Selected region count does not match region_count."; exit 1
+          fi
+          for raw_target in "${selected_targets[@]}"; do
+            target="$(echo "$raw_target" | xargs)"
+            if [[ "$target" == "Cloudhub-US-East-2" ]]; then
+              app_name="dreambank-loan-scheduler"
+            else
+              region_suffix="${target#Cloudhub-}"
+              region_suffix="$(echo "$region_suffix" | tr '[:upper:]' '[:lower:]')"
+              app_name="dreambank-loan-scheduler-$region_suffix"
+            fi
+            echo "Deploying $app_name to $target in $ANYPOINT_ENVIRONMENT_NAME with one replica..."
+            mvn --batch-mode --no-transfer-progress mule:deploy -DmuleDeploy \
+              "-Danypoint.environment=$ANYPOINT_ENVIRONMENT_NAME" \
+              "-Danypoint.target=$target" \
+              "-Danypoint.applicationName=$app_name" \
+              "-Danypoint.vCores=$REPLICA_VCORES" \
+              "-Danypoint.replicas=1"
+          done
+
+      - name: Deployment summary
+        if: success()
+        env:
+          ANYPOINT_ENVIRONMENT_NAME: ${{ steps.environment.outputs.name }}
+          IS_PRODUCTION: ${{ steps.environment.outputs.is_production }}
+        run: |
+          echo "CloudHub 2.0 multi-region deployment completed successfully."
+          echo "Environment: $ANYPOINT_ENVIRONMENT_NAME (production=$IS_PRODUCTION)"
+          echo "Selected region count: ${{ inputs.region_count }}"
+          echo "Selected targets: ${{ inputs.region_1 }}, ${{ inputs.region_2 }}, ${{ inputs.region_3 }}"
+          echo "Each region has one replica; application names are suffixed by region."
+          echo "Scheduler execution remains disabled by default (scheduler.enabled=false)."
+          echo "AWS and UltraMsg credentials are optional; missing values use NOT_CONFIGURED placeholders and do not block deployment."
+          echo "Before enabling scheduler.enabled, configure all required Snowflake fields (including SNOWFLAKE_USERNAME), SMTP_PASSWORD, and credentials for every notification channel that will be used."
+          echo "Verify application state and logs in Anypoint Runtime Manager."
