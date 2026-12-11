@@ -97,7 +97,10 @@ app.post("/api/compound-interest", rateLimit, async (req, res) => {
   return callMule(COMPOUND_API, { principal, rate, time, frequency }, res);
 });
 
-app.get("/", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
+// Serve the calculator at the root and preserve the legacy /intrest URL (plus correctly spelled /interest).
+app.get(["/", "/intrest", "/interest"], (_req, res) =>
+  res.sendFile(path.join(__dirname, "public", "index.html"))
+);
 app.use((req, res) => res.status(404).json({ error: "Not Found", path: req.path }));
 app.use((error, _req, res, _next) => {
   if (error instanceof SyntaxError && error.status === 400 && "body" in error) {
