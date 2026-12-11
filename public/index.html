@@ -366,6 +366,8 @@
     $("sttToggle").addEventListener("change", ()=>localStorage.setItem(STT_KEY, $("sttToggle").checked));
 
     // ---------- Helpers ----------
+    // Public CloudHub 2.0 backend used by the browser UI.
+    const API_BASE_URL = "https://intrest-calculator-api-ltsmo3.5sc6y6-2.usa-e2.cloudhub.io";
     const fmt = (v)=> (v===null||v===undefined||Number.isNaN(Number(v))) ? "(n/a)" : String(v);
     function showResult(el, text, ok=true){ el.className = ok?"result":"result err"; el.textContent = text; }
     function setJSON(preEl, obj){ preEl.textContent = (typeof obj==="string")?obj:JSON.stringify(obj,null,2); }
@@ -424,7 +426,7 @@
         return;
       }
       try{
-        const res = await fetch("/api/simple-interest", {
+        const res = await fetch(`${API_BASE_URL}/api/simple-interest`, {
           method:"POST", headers:{ "Content-Type":"application/json" },
           body: JSON.stringify({ principal:P.num, rate:R.num, time:T.num })
         });
@@ -461,7 +463,7 @@
         return;
       }
       try{
-        const res = await fetch("/api/compound-interest", {
+        const res = await fetch(`${API_BASE_URL}/api/compound-interest`, {
           method:"POST", headers:{ "Content-Type":"application/json" },
           body: JSON.stringify({ principal:P.num, rate:R.num, time:T.num, frequency:F.num })
         });
