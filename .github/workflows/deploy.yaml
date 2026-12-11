@@ -308,7 +308,7 @@ jobs:
       - name: Publish application to Anypoint Exchange
         run: |
           set -euo pipefail
-          mvn --batch-mode --no-transfer-progress clean deploy
+          mvn --batch-mode --no-transfer-progress -U clean deploy
 
       - name: Deploy published Exchange asset to selected CloudHub 2.0 regions
         env:
@@ -331,11 +331,11 @@ jobs:
           for raw_target in "${selected_targets[@]}"; do
             target="$(echo "$raw_target" | xargs)"
             if [[ "$target" == "Cloudhub-US-East-2" ]]; then
-              app_name="dreambank-loan-scheduler"
+              app_name="intrest-calculator-api"
             else
               region_suffix="${target#Cloudhub-}"
               region_suffix="$(echo "$region_suffix" | tr '[:upper:]' '[:lower:]')"
-              app_name="dreambank-loan-scheduler-$region_suffix"
+              app_name="intrest-calculator-api-$region_suffix"
             fi
             echo "Deploying $app_name to $target in $ANYPOINT_ENVIRONMENT_NAME with one replica..."
             mvn --batch-mode --no-transfer-progress mule:deploy -DmuleDeploy \
@@ -357,7 +357,7 @@ jobs:
           echo "Selected region count: ${{ inputs.region_count }}"
           echo "Selected targets: ${{ inputs.region_1 }}, ${{ inputs.region_2 }}, ${{ inputs.region_3 }}"
           echo "Each region has one replica; application names are suffixed by region."
-          echo "Scheduler execution remains disabled by default (scheduler.enabled=false)."
+          echo "Interest Calculator API deployment completed for the selected CloudHub 2.0 targets."
           echo "AWS and UltraMsg credentials are optional; missing values use NOT_CONFIGURED placeholders and do not block deployment."
           echo "Before enabling scheduler.enabled, configure all required Snowflake fields (including SNOWFLAKE_USERNAME), SMTP_PASSWORD, and credentials for every notification channel that will be used."
           echo "Verify application state and logs in Anypoint Runtime Manager."
